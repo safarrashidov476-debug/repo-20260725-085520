@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trimmed stand-in for RHVoice-core's own AndroidManifest.xml, used only when
+  building it as a library (see rhvoice-core.gradle.kts). Deliberately empty
+  besides the root tag: no <application>, no launcher activity, no upstream
+  broadcast receivers/services, since none of those are used when RHVoice is
+  driven in-process via the JNI TTSEngine class directly.
+
+  If a later error shows some upstream Java/Kotlin class still expects a
+  manifest-declared component (a receiver, a permission, a <meta-data> entry),
+  add the minimal matching entry here rather than restoring the whole
+  upstream manifest.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

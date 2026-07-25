@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch RHVoice source
+        # Plain clone instead of a git submodule: a submodule needs a real
+        # gitlink tree entry (created by `git submodule add`), which a simple
+        # file upload to GitHub's web UI does not create. This works no
+        # matter how the rest of the repo was pushed.
+        run: |
+          rm -rf external/RHVoice
+          git clone --depth 1 https://github.com/RHVoice/RHVoice.git external/RHVoice
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Install NDK + CMake
+        run: |
+          echo "y" | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;25.1.8937393" "cmake;3.22.1"
+
+      - name: Locate RHVoice-core's real native build files
+        # We guessed src/main/cpp/CMakeLists.txt in rhvoice-core.gradle.kts - this
+        # prints the real layout so we can fix that guess from facts, not another guess.
+        run: |
+          echo "--- RHVoice-core directory tree (4 levels) ---"
+          find external/RHVoice/src/android/RHVoice-core -maxdepth 4 | sort
+          echo "--- Any CMakeLists.txt anywhere under RHVoice-core ---"
+          find external/RHVoice/src/android/RHVoice-core -iname "CMakeLists.txt"
+          echo "--- Any Android.mk (ndk-build, not CMake) ---"
+          find external/RHVoice/src/android/RHVoice-core -iname "Android.mk"
+          echo "--- Upstream's own build.gradle (for reference, not used by our build) ---"
+          find external/RHVoice/src/android/RHVoice-core -maxdepth 1 -iname "build.gradle*" -exec cat {} \;
+          echo "--- TTSEngine.java location + constructor signature, if present ---"
+          find external/RHVoice/src/android/RHVoice-core -iname "TTSEngine.java" -exec echo {} \; -exec grep -n "public TTSEngine" {} \;
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
